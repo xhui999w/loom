@@ -133,6 +133,43 @@ class SubscriptionAdaptationTests(unittest.TestCase):
         self.assertEqual(entries[0].url, "https://x.com/alice/status/1001")
         self.assertEqual(entries[1].title, "第二条收藏 换行说明")
 
+    def test_x_bookmark_article_and_text_candidate_extraction(self):
+        self.assertTrue(main.is_x_bookmarks_url("https://x.com/i/bookmarks"))
+        self.assertTrue(main.is_x_bookmarks_url("https://twitter.com/i/bookmarks/"))
+        self.assertFalse(main.is_x_bookmarks_url("https://x.com/alice/status/123"))
+
+        raw = json.dumps([
+            # Text-only tweet -> SHOULD forward to Obsidian
+            [2, {"tweet_id": "2001", "author": {"name": "alice"}, "count": 0, "content": "纯文字思考"}],
+            # Media-only tweet -> SHOULD NOT forward to Obsidian
+            [2, {"tweet_id": "2002", "author": {"name": "bob"}, "count": 1, "content": "带视频"}],
+            [3, "https://video.twimg.com/v.mp4", {"tweet_id": "2002", "author": {"name": "bob"}}],
+            # X Article with cover image -> SHOULD forward to Obsidian!
+            [2, {"tweet_id": "2003", "author": {"name": "carol"}, "count": 1, "article": {"id": "a1", "title": "长文标题"}}],
+            [3, "https://pbs.twimg.com/cover.jpg", {"tweet_id": "2003", "author": {"name": "carol"}}],
+        ])
+        candidates = main.extract_x_note_candidates(raw)
+        self.assertEqual(candidates, [
+            ("2001", "https://x.com/alice/status/2001"),
+            ("2003", "https://x.com/carol/status/2003"),
+        ])
+
+    def test_gallery_downloaded_media_ignores_skipped_and_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            target = Path(td)
+            vid = target / "clip.mp4"
+            sidecar = target / "clip.json"
+            vid.write_bytes(b"mp4")
+            sidecar.write_text("{}", encoding="utf-8")
+            lines = [
+                f"# {vid}",
+                str(sidecar),
+                str(vid),
+                str(target / "missing.jpg"),
+                "[gallery-dl][info] Done",
+            ]
+            self.assertEqual(main.gallery_downloaded_media(lines, target), [str(vid)])
+
     def test_scheduler_triggers_only_due_enabled_idle_subscriptions(self):
         now = datetime(2026, 12, 18, 12, 0, tzinfo=timezone.utc)
         due_x = main.Subscription(

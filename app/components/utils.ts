@@ -190,10 +190,16 @@ export function fromApiTask(item: ApiTask): Task {
     host = item.engine;
   }
   const isDocument = item.engine === "document";
-  const missingFile = item.status === "completed" && item.file_available === false;
+  const isSyncSummary =
+    item.status === "completed" &&
+    item.file_available === false &&
+    item.engine === "gallery-dl" &&
+    item.title.startsWith("同步订阅 · ");
+  const missingFile = item.status === "completed" && item.file_available === false && !isSyncSummary;
   const details =
     (item.error_type && ERROR_TYPE_LABELS[item.error_type]) ||
     item.error ||
+    (isSyncSummary ? "本次无新增内容" : "") ||
     [item.speed, item.eta ? `剩余 ${item.eta}` : ""].filter(Boolean).join(" · ") ||
     (isDocument ? "文档原文件" : item.engine);
   return {
@@ -202,7 +208,7 @@ export function fromApiTask(item: ApiTask): Task {
     title: resolveTaskTitle(item),
     source: host,
     platformKey: detectPlatform(item.url, isDocument),
-    status: missingFile ? "文件不存在" : STATUS_LABELS[item.status] || "排队中",
+    status: isSyncSummary ? "已同步" : missingFile ? "文件不存在" : STATUS_LABELS[item.status] || "排队中",
     progress: item.progress,
     meta: missingFile ? "文件已移走或删除，可重新下载" : details,
     backendStatus: item.status,

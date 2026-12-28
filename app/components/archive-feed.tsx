@@ -216,7 +216,7 @@ export function ArchiveFeed({
 
   function renderTaskRow(task: Task) {
     const statusTone =
-      task.status === "已完成"
+      task.status === "已完成" || task.status === "已同步"
         ? "success"
         : task.status === "失败"
           ? "danger"

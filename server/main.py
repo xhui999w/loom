@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
+import urllib.request
 from urllib.parse import urlparse, urlsplit, urlunsplit, parse_qs, urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
@@ -795,6 +796,145 @@ def write_obsidian_note(task_id: str) -> None:
         update_task(task_id, obsidian_error=str(exc))
 
 
+def is_x_bookmarks_url(url: str) -> bool:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    return (host == "x.com" or host.endswith(".x.com") or host == "twitter.com" or host.endswith(".twitter.com")) \
+        and parsed.path.rstrip("/").lower() == "/i/bookmarks"
+
+
+def extract_x_note_candidates(raw_json: str) -> list[tuple[str, str]]:
+    """Return deduplicated (tweet_id, post_url) pairs for X articles and text-only bookmarks."""
+    try:
+        items = json.loads(raw_json)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(items, list):
+        return []
+    candidates: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for record in items:
+        if not isinstance(record, list) or len(record) < 2 or record[0] != 2:
+            continue
+        meta = record[-1]
+        if not isinstance(meta, dict):
+            continue
+        tweet_id = str(meta.get("tweet_id") or meta.get("id") or "")
+        if not tweet_id or tweet_id in seen:
+            continue
+        has_article = isinstance(meta.get("article"), dict) and bool(meta["article"])
+        media_count = meta.get("count")
+        is_text_only = media_count == 0
+        if not (has_article or is_text_only):
+            continue
+        author = meta.get("author") or meta.get("user") or {}
+        handle = author.get("name") if isinstance(author, dict) else ""
+        post_url = meta.get("post_url") or (
+            f"https://x.com/{handle}/status/{tweet_id}" if handle else f"https://x.com/i/web/status/{tweet_id}"
+        )
+        if not str(post_url).startswith(("http://", "https://")):
+            continue
+        seen.add(tweet_id)
+        candidates.append((tweet_id, str(post_url)))
+    return candidates
+
+
+def forward_x_bookmark_notes(task_id: str, sub_id: str, sub_url: str) -> int:
+    """Scan X bookmarks for text-only posts and X Articles and queue them into Obsidian notes."""
+    notes_url = os.getenv("NASFLOW_NOTES_URL", "").strip().rstrip("/")
+    notes_token = os.getenv("NASFLOW_NOTES_TOKEN", "").strip()
+    if not notes_url or not notes_token or not is_x_bookmarks_url(sub_url):
+        return 0
+    lookback = subscription_lookback_days(sub_id)
+    cookie_file = cookie_file_for_url(sub_url)
+    proxy = configured_proxy()
+    command = [
+        sys.executable, "-m", "gallery_dl",
+        "--simulate", "--dump-json",
+        "-o", "extractor.twitter.text-tweets=true",
+        "--range", f"1-{SUBSCRIPTION_MAX_SCAN}",
+    ]
+    date_expr = gallery_date_filter(lookback)
+    if date_expr:
+        command += ["--filter", date_expr]
+    if cookie_file:
+        command += ["--cookies", str(cookie_file)]
+    if proxy:
+        command += ["--proxy", proxy]
+    command.append(sub_url)
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=90,
+            encoding="utf-8",
+            errors="replace",
+            env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
+        )
+    except Exception as exc:
+        append_log(task_id, f"[notes] X 文章扫描异常: {exc}")
+        return 0
+    if result.returncode != 0:
+        err_tail = (result.stderr or "").strip()[-240:]
+        if err_tail:
+            append_log(task_id, f"[notes] X 文章扫描失败: {err_tail}")
+        return 0
+    candidates = extract_x_note_candidates(result.stdout)
+    if not candidates:
+        return 0
+    archive_dir = DATA_DIR / "archives"
+    archive_dir.mkdir(parents=True, exist_ok=True)
+    archive_file = archive_dir / f"{sub_id}-notes.txt"
+    seen_ids = set(archive_file.read_text(encoding="utf-8").splitlines()) if archive_file.exists() else set()
+    queued = 0
+    endpoint = f"{notes_url}/api/tasks"
+    newly_seen: list[str] = []
+    for tweet_id, post_url in candidates:
+        if tweet_id in seen_ids:
+            continue
+        body = json.dumps({"url": post_url, "policy": "skip"}).encode("utf-8")
+        req = urllib.request.Request(
+            endpoint,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {notes_token}",
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                if 200 <= resp.status < 300:
+                    queued += 1
+                    newly_seen.append(tweet_id)
+        except Exception as exc:
+            append_log(task_id, f"[notes] 推送 {tweet_id} 失败: {exc}")
+    if newly_seen:
+        with archive_file.open("a", encoding="utf-8") as fh:
+            for tid in newly_seen:
+                fh.write(f"{tid}\n")
+        append_log(task_id, f"[notes] 已自动推送 {queued} 篇 X 文章/帖文至 Obsidian")
+    return queued
+
+
+def gallery_downloaded_media(log_lines: list[str], target: Path) -> list[str]:
+    """Extract newly downloaded media files (excluding sidecar JSON and '# skipped' lines)."""
+    prefix = str(target)
+    files: list[str] = []
+    for line in log_lines:
+        if line.startswith("#") or line.startswith("["):
+            continue
+        candidate = line.strip()
+        if not candidate.startswith(prefix):
+            continue
+        if candidate.lower().endswith(".json"):
+            continue
+        if Path(candidate).is_file():
+            files.append(candidate)
+    return files
+
+
 def run_download(task_id: str) -> None:
     with Session(engine) as session:
         task = session.get(Task, task_id)
@@ -808,7 +948,10 @@ def run_download(task_id: str) -> None:
         session.refresh(task)
     try:
         command, target = build_command(task)
-        update_task(task_id, speed=None, eta=None, error=None, error_type=None, log_tail="", output_path=str(target))
+        is_gallery_sync = task.engine == "gallery-dl" and bool(task.subscription_id)
+        update_task(task_id, speed=None, eta=None, error=None, error_type=None, log_tail="",
+                    output_path=None if is_gallery_sync else str(target))
+        gallery_lines: list[str] = []
         for attempt in range(2):
             with process_lock:
                 with Session(engine) as session:
@@ -824,6 +967,8 @@ def run_download(task_id: str) -> None:
                 line = raw_line.strip()
                 if not line:
                     continue
+                if is_gallery_sync:
+                    gallery_lines.append(line)
                 append_log(task_id, line)
                 if line.startswith("__NASFLOW_TITLE__"):
                     update_task(task_id, title=line.removeprefix("__NASFLOW_TITLE__").strip())
@@ -857,7 +1002,20 @@ def run_download(task_id: str) -> None:
             command, target = build_command(task.model_copy(update={"url": resolved_note}))
             update_task(task_id, progress=0, speed=None, eta=None, log_tail="", output_path=str(target))
         if code == 0:
-            if finish_running_task(task_id, status="completed", progress=100, speed=None, eta=None, error_type=None):
+            if is_gallery_sync:
+                media_files = gallery_downloaded_media(gallery_lines, target)
+                notes_queued = forward_x_bookmark_notes(task_id, task.subscription_id, task.url) if task.subscription_id else 0
+                parts: list[str] = []
+                if media_files:
+                    parts.append(f"新增 {len(media_files)} 个媒体")
+                if notes_queued:
+                    parts.append(f"推送 {notes_queued} 篇笔记至 Obsidian")
+                summary = " · ".join(parts) if parts else "本次无新增内容"
+                single_file = media_files[0] if len(media_files) == 1 and not notes_queued else None
+                finish_running_task(task_id, status="completed", progress=100, speed=None, eta=None,
+                                    error=None if single_file else summary, error_type=None,
+                                    output_path=single_file)
+            elif finish_running_task(task_id, status="completed", progress=100, speed=None, eta=None, error_type=None):
                 write_obsidian_note(task_id)
         else:
             with Session(engine) as session:

@@ -27,7 +27,7 @@ export type ApiTask = {
   created_at?: string;
 };
 
-export type TaskStatus = "下载中" | "排队中" | "已完成" | "失败" | "已取消" | "文件不存在";
+export type TaskStatus = "下载中" | "排队中" | "已完成" | "已同步" | "失败" | "已取消" | "文件不存在";
 
 export type Task = {
   id: number | string;
