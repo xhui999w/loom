@@ -10,11 +10,11 @@ function render(path) {
   );
 }
 
-test("renders the LinkHarbor login page", async () => {
+test("renders the Loom login page", async () => {
   const response = await render("/login");
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /<title>拾链 LinkHarbor<\/title>/);
+  assert.match(html, /<title>拾光 Loom<\/title>/);
   assert.match(html, /登录管理后台/);
 });
 

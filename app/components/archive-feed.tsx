@@ -579,7 +579,7 @@ export function ArchiveFeed({
               {filteredNotes.length === 0 && (
                 <div className="lh-empty">
                   <p>{query ? "当前页没有匹配的笔记" : "还没有 Obsidian 笔记"}</p>
-                  <small>粘贴网页或文章链接，拾链会自动提取正文并保存为 Markdown</small>
+                  <small>粘贴网页或文章链接，拾光会自动提取正文并保存为 Markdown</small>
                 </div>
               )}
             </>

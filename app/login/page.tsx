@@ -26,7 +26,7 @@ export default function LoginPage() {
       const destination = safeAdminReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
       window.location.replace(destination);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "无法连接拾链，请稍后重试。");
+      setMessage(error instanceof Error ? error.message : "无法连接拾光，请稍后重试。");
       setBusy(false);
     }
   }
@@ -37,7 +37,7 @@ export default function LoginPage() {
         <div className="auth-brand">
           <BrandMark size={28} />
           <div>
-            拾<span>链</span>
+            拾<span>光</span>
           </div>
         </div>
         <h1>登录管理后台</h1>

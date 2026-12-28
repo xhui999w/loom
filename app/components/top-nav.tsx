@@ -94,12 +94,12 @@ export function TopNav({
             type="button"
             className="lh-brand"
             onClick={() => onSelectTab("feed")}
-            aria-label="回到拾链首页"
+            aria-label="回到拾光首页"
           >
             <BrandMark size={28} />
             <span className="lh-brand-text">
-              <span className="lh-brand-title">拾链</span>
-              <span className="lh-brand-sub">LinkHarbor</span>
+              <span className="lh-brand-title">拾光</span>
+              <span className="lh-brand-sub">Loom</span>
             </span>
           </button>
 

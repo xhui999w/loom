@@ -1,6 +1,6 @@
-# 拾链 LinkHarbor
+# 拾光 Loom
 
-拾链把网页保存为 Obsidian 笔记，把视频与文档下载到 NAS。下载使用 `yt-dlp` 与 `gallery-dl` 等公开工具，文章提取与 Markdown 转换沿用 Link2Obsidian。
+拾光把网页保存为 Obsidian 笔记，把视频与文档下载到 NAS。下载使用 `yt-dlp` 与 `gallery-dl` 等公开工具，文章提取与 Markdown 转换沿用 Link2Obsidian。
 
 ## 统一采集、媒体库与自动订阅
 
@@ -96,4 +96,4 @@ docker compose up -d
 
 网站兼容性并不等同于绕过登录、会员、地区或 DRM 限制。当前实测矩阵、状态定义和可重复执行方法见 [网站兼容性报告](./docs/SITE_COMPATIBILITY.md)，机器可读结果位于 `tests/site_compatibility/results.json`。
 
-拾链自身代码使用 MIT License 发布。
+拾光自身代码使用 MIT License 发布。
