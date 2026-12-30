@@ -2,12 +2,12 @@ name: loom
 
 services:
   web:
-    image: ghcr.io/xhui999w/nas-dl-web:latest
+    image: ghcr.io/xhui999w/loom-web:latest
     restart: unless-stopped
     ports:
-      - "${LINKHARBOR_WEB_PORT:-32180}:3000"
+      - "${LOOM_WEB_PORT:-32180}:3000"
     environment:
-      NASFLOW_API_PORT: ${LINKHARBOR_API_PORT:-18888}
+      NASFLOW_API_PORT: ${LOOM_API_PORT:-18888}
       NASFLOW_INTERNAL_API_URL: http://api:8888
       NASFLOW_LINK2OBSIDIAN_URL: http://notes:8080
       NASFLOW_LINK2OBSIDIAN_API_TOKEN: ${L2O_API_TOKEN:?Set L2O_API_TOKEN in .env}
@@ -18,10 +18,10 @@ services:
         condition: service_healthy
 
   api:
-    image: ghcr.io/xhui999w/nas-dl-api:latest
+    image: ghcr.io/xhui999w/loom-api:latest
     restart: unless-stopped
     ports:
-      - "${LINKHARBOR_API_PORT:-18888}:8888"
+      - "${LOOM_API_PORT:-18888}:8888"
     environment:
       - TZ=Asia/Shanghai
       - NASFLOW_CORS=*
@@ -32,14 +32,14 @@ services:
       - NASFLOW_DIRECT_MAX_BYTES=${NASFLOW_DIRECT_MAX_BYTES:-4294967296}
       - NASFLOW_OBSIDIAN_VAULT=/obsidian
       - NASFLOW_OBSIDIAN_NOTES_DIR=视频收藏
-      - NASFLOW_PUBLIC_DOWNLOADS=${LINKHARBOR_DOWNLOADS_DIR:-/volume2/盘2/media/nas-dl}
+      - NASFLOW_PUBLIC_DOWNLOADS=${LOOM_DOWNLOADS_DIR:-/volume2/盘2/media/nas-dl}
     volumes:
-      - ${LINKHARBOR_DOWNLOAD_DATA_DIR:-./data/downloads}:/data
-      - ${LINKHARBOR_DOWNLOADS_DIR:-/volume2/盘2/media/nas-dl}:/downloads
-      - ${LINKHARBOR_VAULT_DIR:-/volume2/盘2/ObsidianSync}:/obsidian
+      - ${LOOM_DOWNLOAD_DATA_DIR:-./data/downloads}:/data
+      - ${LOOM_DOWNLOADS_DIR:-/volume2/盘2/media/nas-dl}:/downloads
+      - ${LOOM_VAULT_DIR:-/volume2/盘2/ObsidianSync}:/obsidian
 
   notes:
-    image: ghcr.io/xhui999w/linkharbor-notes:latest
+    image: ghcr.io/xhui999w/loom-notes:latest
     restart: unless-stopped
     shm_size: 256m
     environment:
@@ -52,9 +52,9 @@ services:
       L2O_TIMEZONE: Asia/Shanghai
       L2O_PROXY_SERVER: ${L2O_PROXY_SERVER:-}
     volumes:
-      - ${LINKHARBOR_VAULT_DIR:-/volume2/盘2/ObsidianSync}:/vault
-      - ${LINKHARBOR_NOTES_DATA_DIR:-./data/notes}:/app/data
-      - ${LINKHARBOR_NOTES_TMP_DIR:-./data/notes-tmp}:/app/tmp
+      - ${LOOM_VAULT_DIR:-/volume2/盘2/ObsidianSync}:/vault
+      - ${LOOM_NOTES_DATA_DIR:-./data/notes}:/app/data
+      - ${LOOM_NOTES_TMP_DIR:-./data/notes-tmp}:/app/tmp
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 30s

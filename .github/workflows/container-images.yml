@@ -43,7 +43,7 @@ jobs:
             echo "PyPI did not return a yt-dlp version" >&2
             exit 1
           fi
-          image="ghcr.io/${{ github.repository_owner }}/nas-dl-api:latest"
+          image="ghcr.io/${{ github.repository_owner }}/loom-api:latest"
           docker pull "$image"
           current="$(docker run --rm --entrypoint yt-dlp "$image" --version)"
           echo "installed=$current latest=$latest"
@@ -66,15 +66,15 @@ jobs:
       matrix:
         include:
           - name: api
-            image: nas-dl-api
+            image: loom-api
             context: .
             dockerfile: Dockerfile
           - name: web
-            image: nas-dl-web
+            image: loom-web
             context: .
             dockerfile: Dockerfile.web
           - name: notes
-            image: linkharbor-notes
+            image: loom-notes
             context: ./notes
             dockerfile: notes/Dockerfile
 

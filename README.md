@@ -8,7 +8,7 @@
 - **全部动态 / 视频库 / 笔记与文档**：桌面端采用左归档流 + 右常驻实时任务队列与 NAS 存储监控，支持浅色 / 深色主题一键切换与实时搜索。
 - **订阅中心（定时自动同步）**：支持 X 收藏（`x.com/i/bookmarks`）、YouTube、抖音、今日头条、B站与 Instagram，可按时间范围（近 1 周 / 近 1 个月 / 近 3 个月 / 近半年 / 近 1 年 / 全部）与周期自动增量同步去重。
 
-含视频的公开 X 帖子或今日头条链接会自动识别并进入 NAS 下载队列，纯文字或图文则写入 Obsidian 仓库。下载与笔记服务在同一个 `linkharbor` Docker Compose 项目内通讯。
+含视频的公开 X 帖子或今日头条链接会自动识别并进入 NAS 下载队列，纯文字、图文或 X 长文章则自动写入 Obsidian 仓库。下载与笔记服务在同一个 `loom` Docker Compose 项目内通讯。
 
 下载的原文件位于 `/downloads/文档` 或 `/downloads/视频`。文档与视频直链只接受公开 HTTP/HTTPS 地址，重定向也执行检查。原文件下载默认上限 4 GiB，由 `NASFLOW_DIRECT_MAX_BYTES` 配置。平台视频沿用现有下载器，进度和失败详情在下载中心查看。
 
@@ -53,17 +53,17 @@ uvicorn server.main:app --reload --port 8888
 
 在 `compose.yaml` 旁创建 `.env`，写入 `L2O_API_TOKEN` 和 `NASFLOW_LINK2OBSIDIAN_TOKEN`，分别使用至少 32 字符的随机值。对同一安装保留这两个值，Compose 会传入对应服务。下载集成令牌只允许向 `/api/integrations/link2obsidian/tasks` 提交下载；控制台使用管理员登录。
 
-按实际情况设置以下变量，再启动 `linkharbor`。镜像支持 `amd64` 和 `arm64`。
+按实际情况设置以下变量，再启动 `loom`。镜像支持 `amd64` 和 `arm64`。
 
 | `.env` 配置 | 用途 | 默认值 |
 | --- | --- | --- |
-| `LINKHARBOR_DOWNLOADS_DIR` | 视频与文档目录 | `/volume2/盘2/media/nas-dl` |
-| `LINKHARBOR_VAULT_DIR` | Obsidian 仓库目录 | `/volume2/盘2/ObsidianSync` |
-| `LINKHARBOR_DOWNLOAD_DATA_DIR` | 下载记录和账号数据 | `./data/downloads` |
-| `LINKHARBOR_NOTES_DATA_DIR` | 文章采集记录 | `./data/notes` |
-| `LINKHARBOR_NOTES_TMP_DIR` | 文章采集临时目录 | `./data/notes-tmp` |
-| `LINKHARBOR_WEB_PORT` | 控制台端口 | `32180` |
-| `LINKHARBOR_API_PORT` | 下载 API 端口 | `18888` |
+| `LOOM_DOWNLOADS_DIR` | 视频与文档目录 | `/volume2/盘2/media/nas-dl` |
+| `LOOM_VAULT_DIR` | Obsidian 仓库目录 | `/volume2/盘2/ObsidianSync` |
+| `LOOM_DOWNLOAD_DATA_DIR` | 下载记录和账号数据 | `./data/downloads` |
+| `LOOM_NOTES_DATA_DIR` | 文章采集记录 | `./data/notes` |
+| `LOOM_NOTES_TMP_DIR` | 文章采集临时目录 | `./data/notes-tmp` |
+| `LOOM_WEB_PORT` | 控制台端口 | `32180` |
+| `LOOM_API_PORT` | 下载 API 端口 | `18888` |
 | `L2O_PROXY_SERVER` | 笔记抓取使用的代理 | 空 |
 
 ```bash
@@ -73,15 +73,15 @@ docker compose up -d
 
 镜像（同一仓库统一构建发布）：
 
-- `ghcr.io/xhui999w/nas-dl-web:latest`
-- `ghcr.io/xhui999w/nas-dl-api:latest`
-- `ghcr.io/xhui999w/linkharbor-notes:latest`
+- `ghcr.io/xhui999w/loom-web:latest`
+- `ghcr.io/xhui999w/loom-api:latest`
+- `ghcr.io/xhui999w/loom-notes:latest`
 
 控制台地址为 `http://NAS地址:32180`，下载 API 健康检查地址为 `http://NAS地址:18888/api/health`。笔记服务在项目网络内访问。
 
 ### 从旧部署迁移
 
-先备份原 Compose 文件、环境配置和数据目录。将上表的目录变量改为两个旧项目正在使用的绝对路径，确认笔记数据目录可由笔记容器写入。停止旧项目后再启动 `linkharbor`，避免多个服务同时写入同一数据库。核对下载和笔记历史后即可移除旧项目记录，保留原数据目录。
+先备份原 Compose 文件、环境配置和数据目录。将上表的目录变量改为两个旧项目正在使用的绝对路径，确认笔记数据目录可由笔记容器写入。停止旧项目后再启动 `loom`，避免多个服务同时写入同一数据库。核对下载和笔记历史后即可移除旧项目记录，保留原数据目录。
 
 ## 路线图
 
