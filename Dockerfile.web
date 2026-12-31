@@ -1,5 +1,5 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
-LABEL org.opencontainers.image.source="https://github.com/xhui999w/nas-dl"
+LABEL org.opencontainers.image.source="https://github.com/xhui999w/loom"
 WORKDIR /app
 ENV NASFLOW_API_PORT=8888
 ENV NASFLOW_INTERNAL_API_URL=http://api:8888
@@ -26,7 +26,7 @@ RUN case "${TARGETARCH}" in \
       --cpu="${npm_arch}" --os=linux --libc=musl
 
 FROM node:22-alpine
-LABEL org.opencontainers.image.source="https://github.com/xhui999w/nas-dl"
+LABEL org.opencontainers.image.source="https://github.com/xhui999w/loom"
 WORKDIR /app
 ENV NASFLOW_API_PORT=8888
 ENV NASFLOW_INTERNAL_API_URL=http://api:8888

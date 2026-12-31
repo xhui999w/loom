@@ -5,8 +5,13 @@ export const metadata: Metadata = {
   title: "拾光 Loom",
   description: "把视频和文档下载到 NAS，把网页保存到 Obsidian。",
   icons: {
-    icon: "/nasflow-icon.png",
-    apple: "/nasflow-icon.png",
+    icon: [
+      { url: "/loom-icon.svg?v=2", type: "image/svg+xml" },
+      { url: "/loom-icon.png?v=2", type: "image/png", sizes: "512x512" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+    ],
+    shortcut: "/loom-icon.svg?v=2",
+    apple: "/apple-touch-icon.png?v=2",
   },
 };
 

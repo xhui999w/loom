@@ -1,7 +1,7 @@
 FROM denoland/deno:bin-2.8.1 AS deno
 
 FROM python:3.12-slim
-LABEL org.opencontainers.image.source="https://github.com/xhui999w/nas-dl"
+LABEL org.opencontainers.image.source="https://github.com/xhui999w/loom"
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     NASFLOW_DATA=/data \
